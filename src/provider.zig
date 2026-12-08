@@ -157,7 +157,17 @@ pub fn specAt(index: usize) ?ProviderSpec {
 /// `chatgpt` is a model-prefix alias for the ChatGPT subscription route
 /// (`chatgpt-new`). Login names like `openai` stay login-only: `openai/`
 /// remains the API-key route (ADR 0396).
+fn workspaceRouterId(id: []const u8) ?[]const u8 {
+    if (additional_router) |spec| {
+        if (std.ascii.eqlIgnoreCase(spec.id, id)) return spec.id;
+    }
+    return null;
+}
+
 pub fn canonicalId(id: []const u8) []const u8 {
+    // A workspace router that already used this spelling keeps its endpoint.
+    // The alias applies only when no router owns `chatgpt` / `ChatGPT`.
+    if (workspaceRouterId(id)) |owned| return owned;
     return if (std.ascii.eqlIgnoreCase(id, "chatgpt")) "chatgpt-new" else id;
 }
 

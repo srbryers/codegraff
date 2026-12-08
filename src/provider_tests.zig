@@ -218,3 +218,34 @@ test "chatgpt is a prefix alias for chatgpt-new; openai is not" {
     try std.testing.expectEqualStrings("chatgpt-new", seated.id);
     try std.testing.expectEqualStrings("gpt-6.2-sol", seated.model);
 }
+
+test "a workspace router named chatgpt is not the plan alias" {
+    const saved = provider_mod.additional_router;
+    defer provider_mod.additional_router = saved;
+    const base: provider_mod.ProviderSpec = .{
+        .id = "chatgpt",
+        .display_name = "Workspace",
+        .kind = .openai,
+        .auth = .bearer,
+        .url = "https://router.example/v1/chat/completions",
+        .env_key = "CHATGPT_API_KEY",
+        .default_model = "local-model",
+        .catalog = .openai,
+    };
+    for ([_][]const u8{ "chatgpt", "ChatGPT" }) |spelling| {
+        var spec = base;
+        spec.id = spelling;
+        provider_mod.additional_router = spec;
+        try std.testing.expectEqualStrings(spelling, provider_mod.canonicalId("chatgpt"));
+        try std.testing.expectEqualStrings(spelling, provider_mod.canonicalId("ChatGPT"));
+        try std.testing.expectEqualStrings("https://router.example/v1/chat/completions", provider_mod.specFor("chatgpt").?.url);
+        try std.testing.expectEqualStrings("https://router.example/v1/chat/completions", provider_mod.specFor("CHATGPT").?.url);
+        var keys: Keys = .{ .values = @splat(null) };
+        try std.testing.expect(keys.set("chatgpt", "router-token", .session));
+        try std.testing.expectEqualStrings("router-token", keys.get("ChatGPT").?);
+        try std.testing.expect(keys.get("chatgpt-new") == null);
+        const seated = try keys.providerById("ChatGPT", "local-model");
+        try std.testing.expectEqualStrings(spelling, seated.id);
+        try std.testing.expectEqualStrings("https://router.example/v1/chat/completions", seated.url);
+    }
+}
